@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <stdlib.h>
 #include "ruleta.h"
 
 static const CasillaRuleta TABLA_RULETA[MAX_NUM_RULETA] = { //num, color, paridad, decena, columna
@@ -48,4 +49,10 @@ const CasillaRuleta* obtener_propiedad_casilla(int numero) { //WIP
     }
 
     return &TABLA_RULETA[numero]; //WIP
+}
+
+const CasillaRuleta* girar_ruleta(void) {
+    // El operador modulo limita el resultado al rango valido de la ruleta: 0 a 36.
+    int numero = rand() % MAX_NUM_RULETA;
+    return obtener_propiedad_casilla(numero);
 }

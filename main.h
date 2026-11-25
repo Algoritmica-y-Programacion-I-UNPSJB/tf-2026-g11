@@ -8,7 +8,7 @@ void imprimir_reglas(Jugador *j);
 void mostrar_menu(Jugador *j);
 int obtener_opcion_valida(void);
 void girar(Jugador *j);
-void limpiar_pano(void);
-void repetir_apuesta(void);
+void limpiar_pano(Jugador *j);
+void repetir_apuesta(Jugador *j);
 
 #endif

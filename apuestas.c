@@ -31,8 +31,9 @@ static const char *nombre_paridad(ParidadRuleta paridad) {
 }
 
 static int mostrar_datos_ruleta(void) {
-    printf("\n--- NUMEROS DE LA RULETA ---\n");
-    printf("%-8s %-10s %s\n", "Numero", "Color", "Paridad");
+    printf("\n================ NUMEROS DE LA RULETA ================\n");
+    printf("%-8s %-10s %-10s\n", "Numero", "Color", "Paridad");
+    printf("------------------------------------------------------\n");
 
     for (int numero = 0; numero < MAX_NUM_RULETA; numero++) {
         const CasillaRuleta *casilla = obtener_propiedad_casilla(numero);
@@ -73,7 +74,9 @@ int realizar_apuestas(Jugador *jugador, Apuesta **apuestas, size_t *cantidad) {
     *apuestas = NULL;
     *cantidad = 0;
 
-    printf("\n--- SECCION DE APUESTAS ---\n");
+    printf("\n=================================================\n");
+    printf("  SECCION DE APUESTAS\n");
+    printf("=================================================\n");
     printf("Tu saldo actual es: $%d\n", jugador->saldo);
 
     if (jugador->saldo <= 0) {
@@ -85,7 +88,8 @@ int realizar_apuestas(Jugador *jugador, Apuesta **apuestas, size_t *cantidad) {
         return 0;
     }
 
-    printf("\nCarga todas las apuestas que quieras antes del giro.\n");
+    printf("\nCarga una o varias apuestas antes de realizar el giro.\n");
+    printf("Cuando termines, el programa resolvera todas juntas.\n");
     saldo_restante = jugador->saldo;
 
     while (continuar) {
