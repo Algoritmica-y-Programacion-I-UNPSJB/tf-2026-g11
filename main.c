@@ -104,9 +104,6 @@ static void resolver_ronda(Jugador *jugador, const Apuesta *apuestas, size_t can
 
     printf("Saldo actualizado: $%d\n", jugador->saldo);
 
-    if (jugador->saldo <= 0) {
-        printf("No te quedan fichas. La partida ha terminado.\n");
-    }
 }
 
 int main() {
@@ -135,11 +132,7 @@ int main() {
 
         switch (opcion) {
             case 1:
-                mostrar_titulo("CIERRE DE SESION");
-                if (guardar_puntaje(archivo_bin, jugador) != 0) {
-                    printf("ADVERTENCIA: No se pudo respaldar tu puntaje actual.\n");
-                }
-                mostrar_puntajes(archivo_bin);
+                // La salida y el guardado se procesan una sola vez al terminar el bucle.
                 break;
             case 2:
                 // Ejecuta una ronda: carga apuestas, gira una vez y resuelve los resultados.
@@ -154,7 +147,22 @@ int main() {
             default:
                 printf("ERROR: Opcion no valida. Intente de nuevo.\n");
         }
-    } while (opcion != 1);
+    } while (opcion != 1 && jugador.saldo > 0);
+
+    if (jugador.saldo <= 0) {
+        mostrar_titulo("FIN DE LA PARTIDA");
+        printf("Apostaste al rojo, apostaste al negro, pero al final te quedaste en blanco.\n");
+        printf("                 GAME OVER\n");
+    } else {
+        mostrar_titulo("CIERRE DE SESION");
+        printf("Te retiras con $%d. Puntaje guardado en el historial.\n",
+               jugador.saldo);
+    }
+
+    if (guardar_puntaje(archivo_bin, jugador) != 0) {
+        printf("ADVERTENCIA: No se pudo respaldar tu puntaje actual.\n");
+    }
+    mostrar_puntajes(archivo_bin);
 
     return 0;
 }
@@ -205,9 +213,6 @@ void girar(Jugador *jugador) {
     resolver_ronda(jugador, apuestas, cantidad);
     free(apuestas);
 
-    if (jugador->saldo <= 0) {
-        printf("No te quedan fichas. La partida ha terminado.\n");
-    }
 }
 
 void limpiar_pano(Jugador *jugador) {
