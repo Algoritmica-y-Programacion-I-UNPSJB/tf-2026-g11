@@ -41,7 +41,14 @@ static const Multiplicador REGLAS_PAGO[TOTAL_TIPOS_APUESTA] = {
     [APUESTA_PARIDAD] = {  2, 1 }, // 1 a 1
     [APUESTA_RANGO]   = {  2, 1 }, // 1 a 1 (1-18 / 19-36)
     [APUESTA_DOCENA]  = {  3, 1 }, // 2 a 1
-    [APUESTA_COLUMNA] = {  3, 1 }  // 2 a 1
+    [APUESTA_COLUMNA] = {  3, 1 }, // 2 a 1
+    [APUESTA_SEMIPLENO] = { 18, 1 }, // 17 a 1
+    [APUESTA_CALLE] = { 12, 1 }, // 11 a 1
+    [APUESTA_CUADRO] = { 9, 1 }, // 8 a 1
+    [APUESTA_SEISENA] = { 6, 1 }, // 5 a 1
+    [APUESTA_VECINOS_CERO] = { 0, 1 }, // Se resuelve como apuestas compuestas
+    [APUESTA_TERCIOS_CILINDRO] = { 0, 1 },
+    [APUESTA_HUERFANOS] = { 0, 1 }
 };
 
 static int mostrar_datos_ruleta(void) {
@@ -126,6 +133,13 @@ int realizar_apuestas(Jugador *jugador, Apuesta **apuestas, size_t *cantidad) {
         printf("3. Falta / Pasa (1: 1-18, 2: 19-36)\n");
         printf("4. Docena (1: 1ª [1-12], 2: 2ª [13-24], 3: 3ª [25-36])\n");
         printf("5. Columna (1: 1ª columna, 2: 2ª columna, 3: 3ª columna)\n");
+        printf("6. Semipleno / Caballo (dos números adyacentes)\n");
+        printf("7. Calle / Transversal (tres números de una fila)\n");
+        printf("8. Cuadro / Esquina (cuatro números)\n");
+        printf("9. Seisena / Línea (seis números)\n");
+        printf("10. Vecinos del cero\n");
+        printf("11. Tercios del cilindro\n");
+        printf("12. Huérfanos\n");
         
         if (!leer_entero("Opción: ", &opcion_tipo)) {
             printf("ERROR: Tipo de apuesta inválido.\n");
@@ -196,6 +210,77 @@ int realizar_apuestas(Jugador *jugador, Apuesta **apuestas, size_t *cantidad) {
                 }
                 break;
 
+            case 6: {
+                int primero;
+                int segundo;
+                nueva_apuesta.tipo = APUESTA_SEMIPLENO;
+                if (!leer_entero("Ingrese el primer número (0 a 36): ", &primero) ||
+                    primero < 0 || primero > 36 ||
+                    !leer_entero("Ingrese el segundo número adyacente (0 a 36): ", &segundo) ||
+                    segundo < 0 || segundo > 36 ||
+                    !((primero == 0 && (segundo == 1 || segundo == 2 || segundo == 3)) ||
+                      (segundo == 0 && (primero == 1 || primero == 2 || primero == 3)) ||
+                      (primero != 0 && segundo != 0 &&
+                       (primero - segundo == 1 || segundo - primero == 1 ||
+                        primero - segundo == 3 || segundo - primero == 3)))) {
+                    printf("ERROR: El semipleno debe usar dos números adyacentes.\n");
+                    free(lista_apuestas);
+                    return 0;
+                }
+                nueva_apuesta.valor_elegido = (primero < segundo)
+                    ? primero * 100 + segundo
+                    : segundo * 100 + primero;
+                break;
+            }
+
+            case 7:
+                nueva_apuesta.tipo = APUESTA_CALLE;
+                if (!leer_entero("Elija calle/fila (1 a 12): ", &nueva_apuesta.valor_elegido) ||
+                    nueva_apuesta.valor_elegido < 1 || nueva_apuesta.valor_elegido > 12) {
+                    printf("ERROR: La calle debe estar entre 1 y 12.\n");
+                    free(lista_apuestas);
+                    return 0;
+                }
+                break;
+
+            case 8:
+                nueva_apuesta.tipo = APUESTA_CUADRO;
+                if (!leer_entero("Ingrese el número superior izquierdo del cuadro (1 a 32): ",
+                                 &nueva_apuesta.valor_elegido) ||
+                    nueva_apuesta.valor_elegido < 1 || nueva_apuesta.valor_elegido > 32 ||
+                    nueva_apuesta.valor_elegido % 3 == 0) {
+                    printf("ERROR: El cuadro debe ser válido dentro de la cuadrícula 1-36.\n");
+                    free(lista_apuestas);
+                    return 0;
+                }
+                break;
+
+            case 9:
+                nueva_apuesta.tipo = APUESTA_SEISENA;
+                if (!leer_entero("Elija seisena/fila inicial (1 a 31): ", &nueva_apuesta.valor_elegido) ||
+                    nueva_apuesta.valor_elegido < 1 || nueva_apuesta.valor_elegido > 31 ||
+                    nueva_apuesta.valor_elegido % 3 == 0) {
+                    printf("ERROR: La seisena debe estar entre 1 y 31 y ser válida.\n");
+                    free(lista_apuestas);
+                    return 0;
+                }
+                break;
+
+            case 10:
+                nueva_apuesta.tipo = APUESTA_VECINOS_CERO;
+                nueva_apuesta.valor_elegido = 1;
+                break;
+
+            case 11:
+                nueva_apuesta.tipo = APUESTA_TERCIOS_CILINDRO;
+                nueva_apuesta.valor_elegido = 1;
+                break;
+
+            case 12:
+                nueva_apuesta.tipo = APUESTA_HUERFANOS;
+                nueva_apuesta.valor_elegido = 1;
+                break;
+
             default:
                 printf("ERROR: Tipo de apuesta desconocido.\n");
                 free(lista_apuestas);
@@ -254,6 +339,15 @@ static int calcular_retorno(TipoApuesta tipo, int monto) { //Calcular monto seg�
     return (monto * regla.numerador) / regla.denominador;
 }
 
+static int numero_en_lista(int numero, const int *lista, size_t cantidad) {
+    for (size_t i = 0; i < cantidad; i++) {
+        if (lista[i] == numero) {
+            return 1;
+        }
+    }
+    return 0;
+}
+
 int evaluar_ganancia(Apuesta apuesta, const CasillaRuleta *casilla_ganadora) {
     int ganancia = 0;
 
@@ -271,7 +365,14 @@ int evaluar_ganancia(Apuesta apuesta, const CasillaRuleta *casilla_ganadora) {
 
     //Validación monto
     Multiplicador regla = REGLAS_PAGO[apuesta.tipo];
-    if (apuesta.monto > INT_MAX / regla.numerador) {
+    if ((apuesta.tipo == APUESTA_VECINOS_CERO ||
+         apuesta.tipo == APUESTA_TERCIOS_CILINDRO ||
+         apuesta.tipo == APUESTA_HUERFANOS) &&
+        apuesta.monto > INT_MAX / 2) {
+        fprintf(stderr, "ERROR: El monto es demasiado alto y provocaría desbordamiento.\n");
+        return 0;
+    }
+    if (regla.numerador > 0 && apuesta.monto > INT_MAX / regla.numerador) {
         fprintf(stderr, "ERROR: El monto es demasiado alto y provocaría desbordamiento.\n");
         return 0;
     }
@@ -341,6 +442,102 @@ int evaluar_ganancia(Apuesta apuesta, const CasillaRuleta *casilla_ganadora) {
                 ganancia = calcular_retorno(apuesta.tipo, apuesta.monto); // Pago 2 a 1 + recupera 
             }
             break;
+
+        case APUESTA_SEMIPLENO: {
+            int primero = apuesta.valor_elegido / 100;
+            int segundo = apuesta.valor_elegido % 100;
+            if (primero < 0 || primero > 36 || segundo < 0 || segundo > 36 ||
+                !((primero == 0 && (segundo == 1 || segundo == 2 || segundo == 3)) ||
+                  (segundo == 0 && (primero == 1 || primero == 2 || primero == 3)) ||
+                  (primero != 0 && segundo != 0 &&
+                   (primero - segundo == 1 || segundo - primero == 1 ||
+                    primero - segundo == 3 || segundo - primero == 3)))) {
+                fprintf(stderr, "ERROR: Semipleno de apuesta no válido.\n");
+                return 0;
+            }
+            if (casilla_ganadora->numero == primero || casilla_ganadora->numero == segundo) {
+                ganancia = calcular_retorno(apuesta.tipo, apuesta.monto);
+            }
+            break;
+        }
+
+        case APUESTA_CALLE: {
+            if (apuesta.valor_elegido < 1 || apuesta.valor_elegido > 12) {
+                fprintf(stderr, "ERROR: Calle de apuesta no válida.\n");
+                return 0;
+            }
+            int primero = (apuesta.valor_elegido - 1) * 3 + 1;
+            if (casilla_ganadora->numero == primero ||
+                casilla_ganadora->numero == primero + 1 ||
+                casilla_ganadora->numero == primero + 2) {
+                ganancia = calcular_retorno(apuesta.tipo, apuesta.monto);
+            }
+            break;
+        }
+
+        case APUESTA_CUADRO: {
+            int primero = apuesta.valor_elegido;
+            if (primero < 1 || primero > 32 || primero % 3 == 0) {
+                fprintf(stderr, "ERROR: Cuadro de apuesta no válido.\n");
+                return 0;
+            }
+            if (casilla_ganadora->numero == primero ||
+                casilla_ganadora->numero == primero + 1 ||
+                casilla_ganadora->numero == primero + 3 ||
+                casilla_ganadora->numero == primero + 4) {
+                ganancia = calcular_retorno(apuesta.tipo, apuesta.monto);
+            }
+            break;
+        }
+
+        case APUESTA_SEISENA: {
+            int primero = apuesta.valor_elegido;
+            if (primero < 1 || primero > 31 || primero % 3 == 0) {
+                fprintf(stderr, "ERROR: Seisena de apuesta no válida.\n");
+                return 0;
+            }
+            for (int offset = 0; offset < 6; offset++) {
+                if (casilla_ganadora->numero == primero + offset) {
+                    ganancia = calcular_retorno(apuesta.tipo, apuesta.monto);
+                    break;
+                }
+            }
+            break;
+        }
+
+        case APUESTA_VECINOS_CERO: {
+            static const int numeros[] = {
+                22, 18, 29, 7, 28, 12, 35, 3, 26, 0,
+                32, 15, 19, 4, 21, 2, 25
+            };
+            if (numero_en_lista(casilla_ganadora->numero, numeros,
+                                sizeof(numeros) / sizeof(numeros[0]))) {
+                ganancia = apuesta.monto * 2;
+            }
+            break;
+        }
+
+        case APUESTA_TERCIOS_CILINDRO: {
+            static const int numeros[] = {
+                27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33
+            };
+            if (numero_en_lista(casilla_ganadora->numero, numeros,
+                                sizeof(numeros) / sizeof(numeros[0]))) {
+                ganancia = apuesta.monto * 2;
+            }
+            break;
+        }
+
+        case APUESTA_HUERFANOS: {
+            static const int numeros[] = {
+                17, 34, 6, 1, 20, 14, 31, 9
+            };
+            if (numero_en_lista(casilla_ganadora->numero, numeros,
+                                sizeof(numeros) / sizeof(numeros[0]))) {
+                ganancia = apuesta.monto * 2;
+            }
+            break;
+        }
 
         default:
             return 0;

@@ -1,36 +1,38 @@
 EJECUTAR PROGRAMA:
-gcc main.c puntaje.c -o main.exe
+gcc -std=c99 -Wall -Wextra -pedantic main.c puntaje.c apuestas.c ruleta.c utilidades.c -o main.exe -mwindows
 ./main.exe
 
 Archivo de cambios a hacer / notas para integrantes del grupo:
 
 ARCHIVO (PUNTAJE.C / PUNTAJE.H)
+- Persistencia binaria implementada en puntaje.dat.
+- Pendiente: mostrar el historial dentro de la ventana gráfica.
+- Nombre solicitado y validado en la pantalla de bienvenida antes de iniciar la partida.
 
 ARCHIVO (MAIN.C / MAIN.H)
-- Conectar la opción "Girar" del menú con el flujo de juego.
-- Antes de girar, llamar a realizar_apuestas() para cargar las apuestas.
-- Realizar un solo giro y resolver todas las apuestas contra ese resultado.
-- Sumar los premios ganados y acreditarlos al saldo del jugador.
-- Mostrar el número ganador y el saldo actualizado.
-- Liberar con free() la lista de apuestas devuelta por realizar_apuestas().
-- Permitir otra ronda si el jugador conserva saldo; terminar si se queda sin fichas.
+- Implementar girar y resolver todas las apuestas contra el mismo resultado.
+- Sumar los premios ganados y acreditarlos al saldo.
+- Mostrar el ganador y el saldo actualizado.
+- Liberar la memoria de la lista actual.
+- Permitir otra ronda si conserva saldo y terminar al quedarse sin fichas.
+- GUI implementada con paño, fichas, limpiar y repetir apuesta.
+- Corregido: con saldo $0 se permite girar si ya hay apuestas cargadas; Game Over se muestra después de resolver la ronda.
+- Contadores visuales añadidos para apuestas repetidas y borde amarillo para apuestas especiales.
+- Agregar controles gráficas para todas las variantes de semipleno, calle, cuadro y seisena.
+- Mejorar el final automático de partida y la confirmación al salir.
 
 ARCHIVO (RULETA.C / RULETA.H)
-- Implementar el giro: generar un único número aleatorio entre 0 y 36 y obtener su casilla con obtener_propiedad_casilla().
+- Giro implementado con un único número aleatorio entre 0 y 36.
+- Cada casilla incluye número, color, paridad, docena y columna.
 
 ARCHIVO (APUESTAS.C / APUESTAS.H)
-- Cargar una o varias apuestas antes del giro; no girar desde realizar_apuestas().
-- Evaluar todas las apuestas contra la misma casilla ganadora usando evaluar_ganancia().
-- Implementar los tipos de apuestas pendientes:
-• Semipleno o Caballo (Split): A 2 números adyacentes. Paga 17:1.
-• Calle o Transversal (Street): A 3 números en una fila horizontal. Paga 11:1.
-• Cuadro o Esquina (Corner/Square): A un bloque de 4 números. Paga 8:1.
-• Seisena o Línea (Six Line): A 6 números (dos filas de tres). Paga 5:1.
-Especiales:
-• Vecinos del cero (Voisins du zéro): Cubre 17 números alrededor del cero utilizando 9 fichas en distintas combinaciones.
-• Tercios del cilindro (Tiers du cylindre): Cubre 12 números opuestos al cero.
-• Huérfanos (Orphelins): Cubre los 8 números restantes en los dos huecos libres de la rueda.
+- Carga múltiple implementada en la API y paño gráfico implementado para apuestas básicas.
+- Semipleno, calle, cuadro, seisena, vecinos, tercios y huérfanos implementados.
+- Pendiente: ampliar la selección gráfica para cada variante de semipleno, calle, cuadro y seisena.
+- Pendiente: comprobar premios y saldo con casos límite.
 
 PRUEBAS
-- Verificar una tirada con varias apuestas combinadas de pleno, color y paridad.
-- Comprobar especialmente el resultado 0, el saldo insuficiente, los premios de cada tipo de apuesta y el cálculo del saldo final.
+- Verificar una tirada con varias apuestas combinadas.
+- Comprobar el resultado 0 y las apuestas externas.
+- Comprobar saldo insuficiente y cálculo del saldo final.
+- Agregar casos para cada apuesta especial.

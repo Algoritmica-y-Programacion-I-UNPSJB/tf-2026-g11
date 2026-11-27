@@ -2,7 +2,7 @@
 
 **Juego aprobado:** Ruleta  
 **Modalidad prevista:** Gráfica (GUI interactiva), 1 jugador contra la banca  
-**Estado actual:** Versión de consola; la interfaz gráfica todavía está pendiente.
+**Estado actual:** Versión gráfica funcional con Win32 API. Se encuentran implementadas las apuestas internas, exteriores y especiales de ruleta europea.
 
 ## Integrantes y aportes
 - Ramiro Gigena (@Ramiruchiz)
@@ -20,6 +20,13 @@ La versión actual permite apostar a:
 - **Rango:** falta o pasa (1-18 / 19-36). El premio total es 2 veces el monto apostado (incluye la apuesta).
 - **Docena:** 1ra, 2da o 3ra. El premio total es 3 veces el monto apostado (incluye la apuesta).
 - **Columna:** 1ra, 2da o 3ra. El premio total es 3 veces el monto apostado (incluye la apuesta).
+- **Semipleno/Caballo:** dos números adyacentes. El premio total es 18 veces el monto apostado.
+- **Calle/Transversal:** tres números de una fila. El premio total es 12 veces el monto apostado.
+- **Cuadro/Esquina:** cuatro números. El premio total es 9 veces el monto apostado.
+- **Seisena/Línea:** seis números de dos filas consecutivas. El premio total es 6 veces el monto apostado.
+- **Vecinos del cero:** conjunto europeo de 17 números alrededor del cero.
+- **Tercios del cilindro:** conjunto europeo de 12 números opuestos al cero.
+- **Huérfanos:** conjunto europeo de 8 números restantes.
 
 El cero es verde y no pertenece a ninguna paridad ni a los colores rojo o negro.
 
@@ -33,25 +40,15 @@ El cero es verde y no pertenece a ninguna paridad ni a los colores rojo o negro.
 Desde la carpeta del proyecto:
 
 ```sh
-gcc -std=c99 -Wall -Wextra -pedantic main.c puntaje.c apuestas.c ruleta.c utilidades.c -o ruleta
-./ruleta
-```
-
-En Windows, se puede generar y ejecutar `ruleta.exe`:
-
-```sh
-gcc -std=c99 -Wall -Wextra -pedantic main.c puntaje.c apuestas.c ruleta.c utilidades.c -o ruleta.exe
-.\ruleta.exe
+gcc -std=c99 -Wall -Wextra -pedantic main.c puntaje.c apuestas.c ruleta.c utilidades.c -o ruleta.exe -mwindows
+./ruleta.exe
 ```
 
 El historial se almacena en `puntaje.dat`, creado en la carpeta desde la que se ejecuta el programa.
 
-## Menú actual
+## Flujo de la interfaz
 
-1. **Salir y guardar:** guarda el saldo final y muestra el historial.
-2. **Girar la ruleta:** carga las apuestas y realiza una ronda.
-3. **Limpiar paño:** borra las apuestas guardadas para repetir.
-4. **Repetir última apuesta:** vuelve a cargar los mismos montos y selecciones y realiza un nuevo giro, si hay saldo suficiente.
+Al iniciar, la pantalla de bienvenida solicita el nombre del jugador antes de entrar al paño. Luego se puede girar, limpiar las apuestas pendientes o repetir la última apuesta.
 
 ## Organización de datos y funciones
 
@@ -69,6 +66,5 @@ El historial se almacena en `puntaje.dat`, creado en la carpeta desde la que se 
 
 ## Interfaz gráfica
 
-La GUI interactiva con paño completo y selección de fichas por denominación es parte del alcance previsto, pero aún no está implementada. Por ahora, toda la interacción se realiza mediante texto en la consola.
-
-También están pendientes las apuestas **Semipleno/Caballo**, **Calle**, **Cuadro/Esquina**, **Seisena/Línea**, **Vecinos del cero**, **Tercios del cilindro** y **Huérfanos**.
+La GUI utiliza Win32 API y permite colocar fichas de $50 haciendo clic en el paño. Incluye botones para girar, limpiar el paño y repetir la última apuesta. El nombre ingresado se muestra durante la partida y se guarda en el historial.
+Las apuestas especiales muestran un borde amarillo al estar seleccionadas y las apuestas repetidas muestran un contador `xN`.
