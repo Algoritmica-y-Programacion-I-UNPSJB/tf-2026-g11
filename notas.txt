@@ -6,7 +6,10 @@ Archivo de cambios a hacer / notas para integrantes del grupo:
 
 ARCHIVO (PUNTAJE.C / PUNTAJE.H)
 - Persistencia binaria implementada en puntaje.dat.
-- Pendiente: mostrar el historial dentro de la ventana gráfica.
+- Historial de saldos finales visible desde el botón "Saldos anteriores".
+- "Numeros ganadores" muestra solo los giros de la partida actual; se reinicia al comenzar una partida y no se guarda entre ejecuciones.
+- El saldo actual queda en el panel de control; los saldos finales anteriores se consultan por separado.
+- Clic izquierdo en una zona agrega una ficha de $50; clic derecho quita una ficha de esa misma zona y devuelve el monto.
 - Nombre solicitado y validado en la pantalla de bienvenida antes de iniciar la partida.
 
 ARCHIVO (MAIN.C / MAIN.H)

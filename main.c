@@ -16,6 +16,7 @@
 #include <time.h>
 #include <limits.h>
 #include <ctype.h>
+#include <errno.h>
 #include "puntaje.h"
 #include "utilidades.h"
 #include "apuestas.h"
@@ -30,6 +31,10 @@
 #define ID_BTN_LIMPIAR      2
 #define ID_BTN_REPETIR      3
 #define ID_BTN_ENTENDIDO    4  // Botón para aceptar las reglas de bienvenida
+#define ID_BTN_HISTORIAL    5
+#define ID_BTN_HISTORIAL_CERRAR 6
+#define ID_BTN_GANADORES    7
+#define ID_BTN_GANADORES_CERRAR 8
 
 static Jugador jugador;
 
@@ -40,6 +45,8 @@ static HWND hBtnGirar = NULL;
 static HWND hBtnLimpiar = NULL;
 static HWND hBtnRepetir = NULL;
 static HWND hBtnEntendido = NULL;
+static HWND hBtnHistorial = NULL;
+static HWND hBtnGanadores = NULL;
 
 // Control de flujo de pantallas (0 = Reglas, 1 = Paño de Juego)
 static int estado_pantalla = 0; 
@@ -52,6 +59,8 @@ static size_t cantidad_apuestas_actuales = 0;
 static Apuesta *ultima_apuesta = NULL;
 static size_t ultima_cantidad = 0;
 static const CasillaRuleta *ultima_casilla = NULL;
+static int *numeros_ganadores = NULL;
+static size_t cantidad_numeros_ganadores = 0;
 
 static const RECT ZONAS_ESPECIALES[7] = {
     {460, 438, 532, 486},
@@ -66,6 +75,10 @@ static const RECT ZONAS_ESPECIALES[7] = {
 static void guardar_ultima_apuesta(const Apuesta *apuestas, size_t cantidad);
 static int contar_apuestas(TipoApuesta tipo, int valor);
 static void dibujar_marca_apuesta(HDC hdc, RECT zona, int cantidad);
+static void procesar_clic_apuesta(HWND hwnd, LPARAM lParam, int agregar);
+LRESULT CALLBACK HistorialProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+LRESULT CALLBACK GanadoresProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
+static int registrar_numero_ganador(int numero);
 
 
 // ============================================================================
@@ -100,6 +113,14 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                 WS_TABSTOP | WS_CHILD | BS_PUSHBUTTON,
                 350, 20, 140, 40, hwnd, (HMENU)ID_BTN_REPETIR, NULL, NULL);
 
+            hBtnHistorial = CreateWindow("BUTTON", "Saldos anteriores",
+                WS_TABSTOP | WS_CHILD | BS_PUSHBUTTON,
+                755, 20, 140, 40, hwnd, (HMENU)ID_BTN_HISTORIAL, NULL, NULL);
+
+            hBtnGanadores = CreateWindow("BUTTON", "Numeros ganadores",
+                WS_TABSTOP | WS_CHILD | BS_PUSHBUTTON,
+                905, 20, 150, 40, hwnd, (HMENU)ID_BTN_GANADORES, NULL, NULL);
+
             // Etiquetas de texto estáticas superiores
             hStaticSaldo = CreateWindow("STATIC", "",
                 WS_CHILD | SS_LEFT,
@@ -107,7 +128,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
             
             hStaticUltimoResultado = CreateWindow("STATIC", "",
                 WS_CHILD | SS_LEFT,
-                720, 30, 350, 25, hwnd, NULL, NULL, NULL);
+                510, 30, 235, 25, hwnd, NULL, NULL, NULL);
             break;
         }
 
@@ -133,6 +154,9 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                         break;
                     }
                     memmove(jugador.nombre, inicio, strlen(inicio) + 1);
+                    free(numeros_ganadores);
+                    numeros_ganadores = NULL;
+                    cantidad_numeros_ganadores = 0;
 
                     estado_pantalla = 1;
                     ShowWindow(hBtnEntendido, SW_HIDE);
@@ -140,7 +164,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                     ShowWindow(hBtnGirar, SW_SHOW);
                     ShowWindow(hBtnLimpiar, SW_SHOW);
                     ShowWindow(hBtnRepetir, SW_SHOW);
-                    ShowWindow(hStaticSaldo, SW_SHOW);
+                    ShowWindow(hBtnHistorial, SW_SHOW);
+                    ShowWindow(hBtnGanadores, SW_SHOW);
                     ShowWindow(hStaticUltimoResultado, SW_SHOW);
 
                     jugador.saldo = 1000;
@@ -155,13 +180,17 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
 
                 case ID_BTN_GIRAR: {
                     if (cantidad_apuestas_actuales == 0) {
-                        MessageBox(hwnd, "Debes hacer al menos una apuesta haciendo clic en el paño antes de girar.", "Aviso", MB_OK | MB_ICONINFORMATION);
+                        MessageBox(hwnd, "Debes hacer al menos una apuesta haciendo clic en el pano antes de girar.", "Aviso", MB_OK | MB_ICONINFORMATION);
                         break;
                     }
                     
                     const CasillaRuleta *ganadora = girar_ruleta();
                     if (ganadora != NULL) {
                         ultima_casilla = ganadora;
+                        if (registrar_numero_ganador(ganadora->numero) != 0) {
+                            MessageBox(hwnd, "No se pudo agregar el ganador al historial de esta partida.",
+                                       "Error de historial", MB_OK | MB_ICONERROR);
+                        }
                         long long saldo_actualizado = (long long)jugador.saldo;
                         int total_ganado = 0;
 
@@ -249,100 +278,69 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                     }
                     break;
                 }
+
+                case ID_BTN_HISTORIAL: {
+                    RECT rectPadre;
+                    GetWindowRect(hwnd, &rectPadre);
+                    int ancho = 520;
+                    int alto = 420;
+                    int x = rectPadre.left + (rectPadre.right - rectPadre.left - ancho) / 2;
+                    int y = rectPadre.top + (rectPadre.bottom - rectPadre.top - alto) / 2;
+
+                    HWND hHistorial = CreateWindowEx(
+                        WS_EX_DLGMODALFRAME,
+                        "ClaseVentanaHistorialRuleta",
+                        "Historial de partidas",
+                        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+                        x, y, ancho, alto,
+                        hwnd, NULL, NULL, NULL
+                    );
+                    if (hHistorial != NULL) {
+                        ShowWindow(hHistorial, SW_SHOW);
+                        UpdateWindow(hHistorial);
+                    }
+                    break;
+                }
+
+                case ID_BTN_GANADORES: {
+                    RECT rectPadre;
+                    GetWindowRect(hwnd, &rectPadre);
+                    int ancho = 360;
+                    int alto = 420;
+                    int x = rectPadre.left + (rectPadre.right - rectPadre.left - ancho) / 2;
+                    int y = rectPadre.top + (rectPadre.bottom - rectPadre.top - alto) / 2;
+
+                    HWND hGanadores = CreateWindowEx(
+                        WS_EX_DLGMODALFRAME,
+                        "ClaseVentanaGanadoresRuleta",
+                        "Numeros ganadores",
+                        WS_OVERLAPPED | WS_CAPTION | WS_SYSMENU,
+                        x, y, ancho, alto,
+                        hwnd, NULL, NULL, NULL
+                    );
+                    if (hGanadores != NULL) {
+                        ShowWindow(hGanadores, SW_SHOW);
+                        UpdateWindow(hGanadores);
+                    }
+                    break;
+                }
             }
             break;
         }
 
-        // --- GESTIÓN DE CLICS EN EL PAÑO (Plenos y Apuestas Exteriores) ---
+        // --- GESTIÓN DE CLICS EN EL PAÑO ---
         case WM_LBUTTONDOWN: {
-            if (estado_pantalla == 0) break;
-
-            int xPos = LOWORD(lParam);
-            int yPos = HIWORD(lParam);
-            int valor_ficha = 50;
-
-            if (jugador.saldo < valor_ficha) {
-                MessageBox(hwnd, "Saldo insuficiente para agregar ficha.", "Atencion", MB_OK | MB_ICONWARNING);
-                return 0;
+            if (estado_pantalla != 0) {
+                procesar_clic_apuesta(hwnd, lParam, 1);
             }
+            return 0;
+        }
 
-            int tipo_apuesta_detectada = -1;
-            int valor_elegido_detectado = -1;
-
-            // Apuestas especiales en una fila separada debajo de las exteriores
-            for (int i = 0; i < 7; i++) {
-                if (xPos >= ZONAS_ESPECIALES[i].left &&
-                    xPos < ZONAS_ESPECIALES[i].right &&
-                    yPos >= ZONAS_ESPECIALES[i].top &&
-                    yPos < ZONAS_ESPECIALES[i].bottom) {
-                    static const TipoApuesta tipos[] = {
-                        APUESTA_SEMIPLENO, APUESTA_CALLE, APUESTA_CUADRO,
-                        APUESTA_SEISENA, APUESTA_VECINOS_CERO,
-                        APUESTA_TERCIOS_CILINDRO, APUESTA_HUERFANOS
-                    };
-                    tipo_apuesta_detectada = tipos[i];
-                    valor_elegido_detectado = (i == 0) ? 102 : 1;
-                    break;
-                }
+        case WM_RBUTTONDOWN: {
+            if (estado_pantalla != 0) {
+                procesar_clic_apuesta(hwnd, lParam, 0);
             }
-            // 1. Mapeo del casillero 0 (Pleno)
-            if (tipo_apuesta_detectada == -1 &&
-                xPos >= 390 && xPos <= 440 && yPos >= 150 && yPos <= 330) {
-                tipo_apuesta_detectada = APUESTA_PLENO;
-                valor_elegido_detectado = 0;
-            }
-            // 2. Mapeo de la cuadrícula numérica del 1 al 36 (Plenos)
-            else if (tipo_apuesta_detectada == -1 &&
-                     xPos >= 460 && xPos < 460 + (12 * 45) && yPos >= 150 && yPos < 150 + (3 * 55)) {
-                int col = (xPos - 460) / 45;
-                int fila = (yPos - 150) / 55;
-                tipo_apuesta_detectada = APUESTA_PLENO;
-                valor_elegido_detectado = (col * 3) + fila + 1;
-            }
-            // 3. Mapeo de Docenas (Fila inferior a la cuadrícula: y entre 335 y 375)
-            else if (tipo_apuesta_detectada == -1 && yPos >= 335 && yPos <= 375) {
-                if (xPos >= 460 && xPos <= 640) { tipo_apuesta_detectada = APUESTA_DOCENA; valor_elegido_detectado = 1; }      // 1ª Docena
-                else if (xPos > 640 && xPos <= 820) { tipo_apuesta_detectada = APUESTA_DOCENA; valor_elegido_detectado = 2; } // 2ª Docena
-                else if (xPos > 820 && xPos <= 1000) { tipo_apuesta_detectada = APUESTA_DOCENA; valor_elegido_detectado = 3; }// 3ª Docena
-            }
-            // 4. Mapeo de Apuestas Sencillas (Rango, Paridad, Color) (y entre 380 y 420)
-            else if (tipo_apuesta_detectada == -1 && yPos >= 380 && yPos <= 420) {
-                if (xPos >= 460 && xPos <= 550) { tipo_apuesta_detectada = APUESTA_RANGO; valor_elegido_detectado = 1; }       // 1-18
-                else if (xPos > 550 && xPos <= 640) { tipo_apuesta_detectada = APUESTA_PARIDAD; valor_elegido_detectado = PAR; } // Par
-                else if (xPos > 640 && xPos <= 730) { tipo_apuesta_detectada = APUESTA_COLOR; valor_elegido_detectado = ROJO; }   // Rojo
-                else if (xPos > 730 && xPos <= 820) { tipo_apuesta_detectada = APUESTA_COLOR; valor_elegido_detectado = NEGRO; } // Negro
-                else if (xPos > 820 && xPos <= 910) { tipo_apuesta_detectada = APUESTA_PARIDAD; valor_elegido_detectado = IMPAR; } // Impar
-                else if (xPos > 910 && xPos <= 1000) { tipo_apuesta_detectada = APUESTA_RANGO; valor_elegido_detectado = 2; }      // 19-36
-            }
-            // 5. Mapeo de Columnas (A la derecha de la cuadrícula: x entre 1005 y 1055)
-            else if (tipo_apuesta_detectada == -1 &&
-                     xPos >= 1005 && xPos <= 1055 && yPos >= 150 && yPos <= 330) {
-                tipo_apuesta_detectada = APUESTA_COLUMNA;
-                int fila_columna = (yPos - 150) / 60; // 0, 1 o 2
-                valor_elegido_detectado = fila_columna + 1;
-            }
-
-            // Registrar apuesta si se hizo clic en una zona válida
-            if (tipo_apuesta_detectada != -1) {
-                Apuesta nueva;
-                nueva.tipo = tipo_apuesta_detectada;
-                nueva.valor_elegido = valor_elegido_detectado;
-                nueva.monto = valor_ficha;
-
-                Apuesta *temp = realloc(lista_apuestas_actuales, (cantidad_apuestas_actuales + 1) * sizeof(Apuesta));
-                if (temp != NULL) {
-                    lista_apuestas_actuales = temp;
-                    lista_apuestas_actuales[cantidad_apuestas_actuales++] = nueva;
-                    jugador.saldo -= valor_ficha;
-                }
-
-                char buffer_s[64];
-                sprintf(buffer_s, "Saldo: $%d", jugador.saldo);
-                SetWindowText(hStaticSaldo, buffer_s);
-
-                InvalidateRect(hwnd, NULL, TRUE);
-            }
-            break;
+            return 0;
         }
 
         // --- RENDERIZADO GRÁFICO (GDI) ---
@@ -365,7 +363,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                 SetTextColor(hdc, RGB(255, 255, 255));
                 const char *r1 = "1. Saldo inicial por cortesia de la casa: $1000";
                 const char *r2 = "2. Puedes apostar a plenos, docenas, columnas, color, paridad y rango.";
-                const char *r3 = "3. Cada clic en un casillero arriesga una ficha de $50.";
+                const char *r3 = "3. Clic izquierdo agrega una ficha ($50); clic derecho quita una ficha.";
                 const char *r4 = "4. Los premios se acreditan automaticamente despues de cada giro.";
                 const char *r5 = "5. Si limpias el pano antes de girar, tus fichas se devuelven al saldo.";
                 const char *r6 = "6. La partida termina si te quedas sin saldo o si decides cerrar.";
@@ -608,6 +606,9 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
             if (jugador.nombre[0] != '\0') {
                 guardar_puntaje("puntaje.dat", jugador);
             }
+            free(numeros_ganadores);
+            numeros_ganadores = NULL;
+            cantidad_numeros_ganadores = 0;
             PostQuitMessage(0);
             return 0;
     }
@@ -621,6 +622,8 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     (void)hPrevInstance; (void)lpCmdLine;
 
     const char CLASS_NAME[] = "ClaseVentanaRuletaTPI";
+    const char CLASS_HISTORIAL[] = "ClaseVentanaHistorialRuleta";
+    const char CLASS_GANADORES[] = "ClaseVentanaGanadoresRuleta";
 
     WNDCLASS wc = {0};
     wc.lpfnWndProc   = WindowProc;
@@ -630,6 +633,22 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
     wc.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
 
     RegisterClass(&wc);
+
+    WNDCLASS wcHistorial = {0};
+    wcHistorial.lpfnWndProc = HistorialProc;
+    wcHistorial.hInstance = hInstance;
+    wcHistorial.lpszClassName = CLASS_HISTORIAL;
+    wcHistorial.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wcHistorial.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    RegisterClass(&wcHistorial);
+
+    WNDCLASS wcGanadores = {0};
+    wcGanadores.lpfnWndProc = GanadoresProc;
+    wcGanadores.hInstance = hInstance;
+    wcGanadores.lpszClassName = CLASS_GANADORES;
+    wcGanadores.hCursor = LoadCursor(NULL, IDC_ARROW);
+    wcGanadores.hbrBackground = (HBRUSH)(COLOR_BTNFACE + 1);
+    RegisterClass(&wcGanadores);
 
     HWND hwnd = CreateWindowEx(
         0,
@@ -658,8 +677,262 @@ int WINAPI WinMain(HINSTANCE hInstance, HINSTANCE hPrevInstance, LPSTR lpCmdLine
 }
 
 // ============================================================================
+// VENTANA DE HISTORIAL
+// ============================================================================
+LRESULT CALLBACK HistorialProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    switch (uMsg) {
+        case WM_CREATE: {
+            CreateWindow("STATIC", "Jugador                         | Saldo final",
+                WS_CHILD | WS_VISIBLE | SS_LEFT,
+                20, 15, 460, 20, hwnd, NULL, NULL, NULL);
+
+            HWND hLista = CreateWindowEx(
+                WS_EX_CLIENTEDGE, "LISTBOX", "",
+                WS_CHILD | WS_VISIBLE | WS_VSCROLL | WS_HSCROLL |
+                LBS_NOTIFY | LBS_HASSTRINGS | LBS_NOINTEGRALHEIGHT,
+                20, 40, 460, 280, hwnd, (HMENU)100, NULL, NULL
+            );
+
+            CreateWindow("BUTTON", "Cerrar",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                200, 335, 100, 35, hwnd,
+                (HMENU)ID_BTN_HISTORIAL_CERRAR, NULL, NULL);
+
+            FILE *archivo = fopen("puntaje.dat", "rb");
+            if (archivo == NULL) {
+                if (errno == ENOENT) {
+                    SendMessage(hLista, LB_ADDSTRING, 0,
+                                (LPARAM)"No hay partidas guardadas.");
+                } else {
+                    MessageBox(hwnd, "No se pudo abrir puntaje.dat.", "Error de historial",
+                               MB_OK | MB_ICONERROR);
+                }
+            } else {
+                Jugador registro;
+                int cantidad = 0;
+                while (fread(&registro, sizeof(Jugador), 1, archivo) == 1) {
+                    char linea[512];
+                    snprintf(linea, sizeof(linea), "%-30s | $%d",
+                             registro.nombre, registro.saldo);
+                    SendMessage(hLista, LB_ADDSTRING, 0, (LPARAM)linea);
+                    cantidad++;
+                }
+                if (ferror(archivo)) {
+                    MessageBox(hwnd, "Error al leer puntaje.dat.", "Error de historial",
+                               MB_OK | MB_ICONERROR);
+                } else if (cantidad == 0) {
+                    SendMessage(hLista, LB_ADDSTRING, 0,
+                                (LPARAM)"No hay partidas guardadas.");
+                }
+                if (fclose(archivo) != 0) {
+                    MessageBox(hwnd, "Error al cerrar puntaje.dat.", "Error de historial",
+                               MB_OK | MB_ICONERROR);
+                }
+            }
+            break;
+        }
+
+        case WM_COMMAND:
+            if (LOWORD(wParam) == ID_BTN_HISTORIAL_CERRAR) {
+                DestroyWindow(hwnd);
+            }
+            break;
+
+        case WM_CLOSE:
+            DestroyWindow(hwnd);
+            return 0;
+
+        case WM_DESTROY:
+            return 0;
+    }
+    return DefWindowProc(hwnd, uMsg, wParam, lParam);
+}
+
+LRESULT CALLBACK GanadoresProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) {
+    switch (uMsg) {
+        case WM_CREATE: {
+            CreateWindow("STATIC", "Esta partida; el mas reciente aparece primero",
+                WS_CHILD | WS_VISIBLE | SS_LEFT,
+                20, 15, 300, 20, hwnd, NULL, NULL, NULL);
+
+            HWND hLista = CreateWindowEx(
+                WS_EX_CLIENTEDGE, "LISTBOX", "",
+                WS_CHILD | WS_VISIBLE | WS_VSCROLL | LBS_HASSTRINGS |
+                LBS_NOINTEGRALHEIGHT,
+                20, 40, 300, 280, hwnd, (HMENU)101, NULL, NULL
+            );
+
+            CreateWindow("BUTTON", "Cerrar",
+                WS_CHILD | WS_VISIBLE | WS_TABSTOP | BS_PUSHBUTTON,
+                120, 335, 100, 35, hwnd,
+                (HMENU)ID_BTN_GANADORES_CERRAR, NULL, NULL);
+
+            if (cantidad_numeros_ganadores == 0) {
+                SendMessage(hLista, LB_ADDSTRING, 0,
+                            (LPARAM)"Todavia no hay giros en esta partida.");
+            } else {
+                for (size_t i = cantidad_numeros_ganadores; i > 0; i--) {
+                    char linea[32];
+                    snprintf(linea, sizeof(linea), "Giro %lu: %d",
+                             (unsigned long)i, numeros_ganadores[i - 1]);
+                    SendMessage(hLista, LB_ADDSTRING, 0, (LPARAM)linea);
+                }
+            }
+            break;
+        }
+
+        case WM_COMMAND:
+            if (LOWORD(wParam) == ID_BTN_GANADORES_CERRAR) {
+                DestroyWindow(hwnd);
+            }
+            break;
+
+        case WM_CLOSE:
+            DestroyWindow(hwnd);
+            return 0;
+    }
+    return DefWindowProc(hwnd, uMsg, wParam, lParam);
+}
+
+// ============================================================================
 // BLOQUE 4: FUNCIONES AUXILIARES DE SOPORTE LÓGICO
 // ============================================================================
+static void procesar_clic_apuesta(HWND hwnd, LPARAM lParam, int agregar) {
+    int xPos = LOWORD(lParam);
+    int yPos = HIWORD(lParam);
+    int tipo_apuesta_detectada = -1;
+    int valor_elegido_detectado = -1;
+    const int valor_ficha = 50;
+
+    for (int i = 0; i < 7; i++) {
+        if (xPos >= ZONAS_ESPECIALES[i].left &&
+            xPos < ZONAS_ESPECIALES[i].right &&
+            yPos >= ZONAS_ESPECIALES[i].top &&
+            yPos < ZONAS_ESPECIALES[i].bottom) {
+            static const TipoApuesta tipos[] = {
+                APUESTA_SEMIPLENO, APUESTA_CALLE, APUESTA_CUADRO,
+                APUESTA_SEISENA, APUESTA_VECINOS_CERO,
+                APUESTA_TERCIOS_CILINDRO, APUESTA_HUERFANOS
+            };
+            tipo_apuesta_detectada = tipos[i];
+            valor_elegido_detectado = (i == 0) ? 102 : 1;
+            break;
+        }
+    }
+
+    if (tipo_apuesta_detectada == -1 &&
+        xPos >= 390 && xPos <= 440 && yPos >= 150 && yPos <= 330) {
+        tipo_apuesta_detectada = APUESTA_PLENO;
+        valor_elegido_detectado = 0;
+    } else if (tipo_apuesta_detectada == -1 &&
+               xPos >= 460 && xPos < 460 + (12 * 45) &&
+               yPos >= 150 && yPos < 150 + (3 * 55)) {
+        int col = (xPos - 460) / 45;
+        int fila = (yPos - 150) / 55;
+        tipo_apuesta_detectada = APUESTA_PLENO;
+        valor_elegido_detectado = (col * 3) + fila + 1;
+    } else if (tipo_apuesta_detectada == -1 && yPos >= 335 && yPos <= 375) {
+        if (xPos >= 460 && xPos <= 640) {
+            tipo_apuesta_detectada = APUESTA_DOCENA;
+            valor_elegido_detectado = 1;
+        } else if (xPos > 640 && xPos <= 820) {
+            tipo_apuesta_detectada = APUESTA_DOCENA;
+            valor_elegido_detectado = 2;
+        } else if (xPos > 820 && xPos <= 1000) {
+            tipo_apuesta_detectada = APUESTA_DOCENA;
+            valor_elegido_detectado = 3;
+        }
+    } else if (tipo_apuesta_detectada == -1 && yPos >= 380 && yPos <= 420) {
+        if (xPos >= 460 && xPos <= 550) {
+            tipo_apuesta_detectada = APUESTA_RANGO;
+            valor_elegido_detectado = 1;
+        } else if (xPos > 550 && xPos <= 640) {
+            tipo_apuesta_detectada = APUESTA_PARIDAD;
+            valor_elegido_detectado = PAR;
+        } else if (xPos > 640 && xPos <= 730) {
+            tipo_apuesta_detectada = APUESTA_COLOR;
+            valor_elegido_detectado = ROJO;
+        } else if (xPos > 730 && xPos <= 820) {
+            tipo_apuesta_detectada = APUESTA_COLOR;
+            valor_elegido_detectado = NEGRO;
+        } else if (xPos > 820 && xPos <= 910) {
+            tipo_apuesta_detectada = APUESTA_PARIDAD;
+            valor_elegido_detectado = IMPAR;
+        } else if (xPos > 910 && xPos <= 1000) {
+            tipo_apuesta_detectada = APUESTA_RANGO;
+            valor_elegido_detectado = 2;
+        }
+    } else if (tipo_apuesta_detectada == -1 &&
+               xPos >= 1005 && xPos <= 1055 && yPos >= 150 && yPos <= 330) {
+        tipo_apuesta_detectada = APUESTA_COLUMNA;
+        valor_elegido_detectado = (yPos - 150) / 60 + 1;
+    }
+
+    if (tipo_apuesta_detectada == -1) {
+        return;
+    }
+    TipoApuesta tipo_seleccionado = (TipoApuesta)tipo_apuesta_detectada;
+
+    if (agregar) {
+        if (jugador.saldo < valor_ficha) {
+            MessageBox(hwnd, "Saldo insuficiente para agregar ficha.",
+                       "Atencion", MB_OK | MB_ICONWARNING);
+            return;
+        }
+
+        Apuesta *temp = realloc(lista_apuestas_actuales,
+                                (cantidad_apuestas_actuales + 1) * sizeof(Apuesta));
+        if (temp == NULL) {
+            MessageBox(hwnd, "No hay memoria para agregar otra ficha.",
+                       "Error", MB_OK | MB_ICONERROR);
+            return;
+        }
+
+        lista_apuestas_actuales = temp;
+        lista_apuestas_actuales[cantidad_apuestas_actuales].tipo =
+            tipo_seleccionado;
+        lista_apuestas_actuales[cantidad_apuestas_actuales].valor_elegido =
+            valor_elegido_detectado;
+        lista_apuestas_actuales[cantidad_apuestas_actuales].monto = valor_ficha;
+        cantidad_apuestas_actuales++;
+        jugador.saldo -= valor_ficha;
+    } else {
+        size_t indice = cantidad_apuestas_actuales;
+        while (indice > 0) {
+            indice--;
+            if (lista_apuestas_actuales[indice].tipo == tipo_seleccionado &&
+                lista_apuestas_actuales[indice].valor_elegido == valor_elegido_detectado) {
+                break;
+            }
+        }
+        if (cantidad_apuestas_actuales == 0 ||
+            lista_apuestas_actuales[indice].tipo != tipo_seleccionado ||
+            lista_apuestas_actuales[indice].valor_elegido != valor_elegido_detectado) {
+            return;
+        }
+
+        int reintegro = lista_apuestas_actuales[indice].monto;
+        if (indice + 1 < cantidad_apuestas_actuales) {
+            memmove(&lista_apuestas_actuales[indice],
+                    &lista_apuestas_actuales[indice + 1],
+                    (cantidad_apuestas_actuales - indice - 1) * sizeof(Apuesta));
+        }
+        cantidad_apuestas_actuales--;
+        if (cantidad_apuestas_actuales == 0) {
+            free(lista_apuestas_actuales);
+            lista_apuestas_actuales = NULL;
+        }
+
+        long long saldo_actualizado = (long long)jugador.saldo + reintegro;
+        jugador.saldo = saldo_actualizado > INT_MAX ? INT_MAX : (int)saldo_actualizado;
+    }
+
+    char buffer_s[64];
+    sprintf(buffer_s, "Saldo: $%d", jugador.saldo);
+    SetWindowText(hStaticSaldo, buffer_s);
+    InvalidateRect(hwnd, NULL, TRUE);
+}
+
 static void guardar_ultima_apuesta(const Apuesta *apuestas, size_t cantidad) {
     free(ultima_apuesta);
     if (apuestas == NULL || cantidad == 0) {
@@ -706,4 +979,21 @@ static void dibujar_marca_apuesta(HDC hdc, RECT zona, int cantidad) {
     SetTextColor(hdc, RGB(0, 0, 0));
     DrawText(hdc, texto, -1, &placa, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     SetTextColor(hdc, RGB(255, 255, 255));
+}
+
+static int registrar_numero_ganador(int numero) {
+    if (numero < 0 || numero > 36 ||
+        cantidad_numeros_ganadores >= (size_t)-1 / sizeof(*numeros_ganadores)) {
+        return 1;
+    }
+
+    int *temp = realloc(numeros_ganadores,
+                        (cantidad_numeros_ganadores + 1) * sizeof(*numeros_ganadores));
+    if (temp == NULL) {
+        return 1;
+    }
+
+    numeros_ganadores = temp;
+    numeros_ganadores[cantidad_numeros_ganadores++] = numero;
+    return 0;
 }

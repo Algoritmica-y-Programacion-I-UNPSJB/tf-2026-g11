@@ -44,7 +44,7 @@ gcc -std=c99 -Wall -Wextra -pedantic main.c puntaje.c apuestas.c ruleta.c utilid
 ./ruleta.exe
 ```
 
-El historial se almacena en `puntaje.dat`, creado en la carpeta desde la que se ejecuta el programa.
+El historial de partidas (nombre y saldo final) se almacena en `puntaje.dat`, creado en la carpeta desde la que se ejecuta el programa.
 
 ## Flujo de la interfaz
 
@@ -66,5 +66,5 @@ Al iniciar, la pantalla de bienvenida solicita el nombre del jugador antes de en
 
 ## Interfaz gráfica
 
-La GUI utiliza Win32 API y permite colocar fichas de $50 haciendo clic en el paño. Incluye botones para girar, limpiar el paño y repetir la última apuesta. El nombre ingresado se muestra durante la partida y se guarda en el historial.
+La GUI utiliza Win32 API y permite colocar fichas de $50 haciendo clic en el paño: el clic izquierdo agrega una ficha a la zona y el clic derecho quita una ficha de esa misma zona, devolviendo su valor al saldo. El saldo actual se muestra en el panel de control; el boton **Saldos anteriores**, a la derecha del ultimo resultado, abre los saldos finales guardados de otras partidas. El boton **Numeros ganadores** muestra los resultados de la partida actual, empezando por el giro mas reciente; esta lista se reinicia al comenzar una nueva partida y no se conserva al cerrar el programa. Tambien se puede girar, limpiar el paño y repetir la ultima apuesta.
 Las apuestas especiales muestran un borde amarillo al estar seleccionadas y las apuestas repetidas muestran un contador `xN`.
