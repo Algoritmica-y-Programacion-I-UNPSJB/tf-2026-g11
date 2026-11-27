@@ -36,10 +36,10 @@ static const CasillaRuleta TABLA_RULETA[MAX_NUM_RULETA] = { //num, color, parida
     { 30,  ROJO,          PAR,              3,      3 },
     { 31,  NEGRO,         IMPAR,            3,      1 },
     { 32,  ROJO,          PAR,              3,      2 },
-    { 33,  ROJO,          IMPAR,            3,      3 },
-    { 34,  NEGRO,         PAR,              3,      1 },
-    { 35,  ROJO,          IMPAR,            3,      2 },
-    { 36,  NEGRO,         PAR,              3,      3 }
+    { 33,  NEGRO,          IMPAR,            3,      3 },
+    { 34,  ROJO,         PAR,              3,      1 },
+    { 35,  NEGRO,          IMPAR,            3,      2 },
+    { 36,  ROJO,         PAR,              3,      3 }
 };
 
 const CasillaRuleta* obtener_propiedad_casilla(int numero) { //WIP

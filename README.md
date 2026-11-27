@@ -10,7 +10,7 @@
 
 ## Reglas y alcance
 
-El programa permite jugar a la ruleta europea con un saldo inicial de $1000. En cada ronda se pueden cargar una o varias apuestas, se realiza un único giro y todas las apuestas se resuelven contra el mismo número. El jugador puede continuar jugando, repetir la última apuesta o retirarse. El saldo final se guarda en el historial al salir; si llega a cero, la partida termina automáticamente y también se guarda.
+El programa permite jugar a la ruleta europea con un saldo inicial de $1000. En cada ronda se pueden cargar una o varias apuestas, se realiza un único giro y todas las apuestas se resuelven contra el mismo número. El jugador puede continuar jugando, repetir la última apuesta o retirarse. El saldo final se guarda en el historial al salir; si llega a cero, la partida termina automáticamente y también se guarda, mostrando la lista de puntajes en ambos casos.
 
 La versión actual permite apostar a:
 
