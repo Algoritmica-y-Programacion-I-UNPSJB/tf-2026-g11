@@ -17,6 +17,9 @@ La versión actual permite apostar a:
 - **Pleno:** un número del 0 al 36. El premio total es 36 veces el monto apostado (incluye la apuesta).
 - **Color:** rojo o negro. El premio total es 2 veces el monto apostado (incluye la apuesta).
 - **Paridad:** par o impar. El premio total es 2 veces el monto apostado (incluye la apuesta).
+- **Rango:** falta o pasa (1-18 / 19-36). El premio total es 2 veces el monto apostado (incluye la apuesta).
+- **Docena:** 1ra, 2da o 3ra. El premio total es 3 veces el monto apostado (incluye la apuesta).
+- **Columna:** 1ra, 2da o 3ra. El premio total es 3 veces el monto apostado (incluye la apuesta).
 
 El cero es verde y no pertenece a ninguna paridad ni a los colores rojo o negro.
 

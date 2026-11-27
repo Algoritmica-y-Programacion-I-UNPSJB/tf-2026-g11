@@ -25,7 +25,7 @@ static void mostrar_separador(void) {
 }
 
 static void guardar_ultima_apuesta(const Apuesta *apuestas, size_t cantidad) {
-    Apuesta *copia;
+    Apuesta *copia; //Struct  (enum) TIPO / (int) VALOR / (int) MONTO
 
     free(ultima_apuesta);
     ultima_apuesta = NULL;
@@ -70,7 +70,7 @@ static void resolver_ronda(Jugador *jugador, const Apuesta *apuestas, size_t can
     const CasillaRuleta *ganadora;
     long long saldo_actualizado;
     size_t i;
-
+    
     // El jugador ya puede haber perdido la apuesta al repetirla o al cargarla.
     // Ahora se realiza un solo giro para resolver todas las apuestas juntas.
     ganadora = girar_ruleta();
@@ -78,9 +78,16 @@ static void resolver_ronda(Jugador *jugador, const Apuesta *apuestas, size_t can
         printf("ERROR: No se pudo obtener el resultado del giro.\n");
         return;
     }
+    const char *NOMBRES_COLORES[] = { "VERDE", "ROJO", "NEGRO" };
+    const char *NOMBRES_PARIDAD[] = { "NINGUNA", "PAR", "IMPAR" };
 
     printf("\n=========================================\n");
-    printf("Numero ganador: %d\n", ganadora->numero);
+    printf(" NUMERO GANADOR: %d\n", ganadora->numero);
+    printf("-----------------------------------------\n");
+    printf(" Color   : %s\n", NOMBRES_COLORES[ganadora->color]);
+    printf(" Paridad : %s\n", NOMBRES_PARIDAD[ganadora->paridad]);
+    printf(" Docena  : %d\n", ganadora->docena);
+    printf(" Columna : %d\n", ganadora->columna);
     printf("=========================================\n");
 
     saldo_actualizado = (long long)jugador->saldo;
@@ -152,7 +159,7 @@ int main() {
     if (jugador.saldo <= 0) {
         mostrar_titulo("FIN DE LA PARTIDA");
         printf("Apostaste al rojo, apostaste al negro, pero al final te quedaste en blanco.\n");
-        printf("                 GAME OVER\n");
+        printf("                 \nGAME OVER\n");
     } else {
         mostrar_titulo("CIERRE DE SESION");
         printf("Te retiras con $%d. Puntaje guardado en el historial.\n",
@@ -170,7 +177,7 @@ int main() {
 void imprimir_reglas(Jugador *jugador) {
     mostrar_titulo("REGLAS DEL JUEGO");
     printf("1. Saldo inicial: $%d.\n", jugador->saldo);
-    printf("2. Puedes apostar a pleno, color o paridad.\n");
+    printf("2. Puedes apostar a pleno, color, paridad, falta/pasa, docenas o columnas.\n");
     printf("3. Las apuestas validas se descuentan antes del giro.\n");
     printf("4. Los premios se acreditan despues de cada tirada.\n");
     printf("5. Si el saldo llega a $0, la partida termina.\n");
