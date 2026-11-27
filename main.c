@@ -74,6 +74,7 @@ static const RECT ZONAS_ESPECIALES[7] = {
 
 static void guardar_ultima_apuesta(const Apuesta *apuestas, size_t cantidad);
 static int contar_apuestas(TipoApuesta tipo, int valor);
+static int contar_apuestas_especiales_en_numero(int numero);
 static void dibujar_marca_apuesta(HDC hdc, RECT zona, int cantidad);
 static void procesar_clic_apuesta(HWND hwnd, LPARAM lParam, int agregar);
 LRESULT CALLBACK HistorialProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam);
@@ -424,7 +425,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                 TextOut(hdc, 410, 230, "0", 1);
 
                 // Mantener visible el cero y mostrar aparte el contador de fichas.
-                int cantidad_cero = contar_apuestas(APUESTA_PLENO, 0);
+                int cantidad_cero = contar_apuestas(APUESTA_PLENO, 0) +
+                                    contar_apuestas_especiales_en_numero(0);
                 if (cantidad_cero > 0) {
                     dibujar_marca_apuesta(hdc, rcZero, cantidad_cero);
                 }
@@ -457,7 +459,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd, UINT uMsg, WPARAM wParam, LPARAM lParam) 
                     sprintf(snum, "%d", num);
                     TextOut(hdc, rcNum.left + 12, rcNum.top + 18, snum, strlen(snum));
 
-                    int cantidad_numero = contar_apuestas(APUESTA_PLENO, num);
+                    int cantidad_numero = contar_apuestas(APUESTA_PLENO, num) +
+                                          contar_apuestas_especiales_en_numero(num);
                     if (cantidad_numero > 0) {
                         dibujar_marca_apuesta(hdc, rcNum, cantidad_numero);
                     }
@@ -955,6 +958,100 @@ static int contar_apuestas(TipoApuesta tipo, int valor) {
             cantidad++;
         }
     }
+    return cantidad;
+}
+
+static int contar_apuestas_especiales_en_numero(int numero) {
+    int cantidad = 0;
+
+    for (size_t i = 0; i < cantidad_apuestas_actuales; i++) {
+        Apuesta ap = lista_apuestas_actuales[i];
+
+        switch (ap.tipo) {
+            case APUESTA_SEMIPLENO: {
+                int primero = ap.valor_elegido / 100;
+                int segundo = ap.valor_elegido % 100;
+                if (numero == primero || numero == segundo) {
+                    cantidad++;
+                }
+                break;
+            }
+
+            case APUESTA_CALLE: {
+                if (ap.valor_elegido >= 1 && ap.valor_elegido <= 12) {
+                    int primero = (ap.valor_elegido - 1) * 3 + 1;
+                    if (numero == primero || numero == primero + 1 ||
+                        numero == primero + 2) {
+                        cantidad++;
+                    }
+                }
+                break;
+            }
+
+            case APUESTA_CUADRO: {
+                int primero = ap.valor_elegido;
+                if (primero >= 1 && primero <= 32 && primero % 3 != 0 &&
+                    (numero == primero || numero == primero + 1 ||
+                     numero == primero + 3 || numero == primero + 4)) {
+                    cantidad++;
+                }
+                break;
+            }
+
+            case APUESTA_SEISENA: {
+                int primero = ap.valor_elegido;
+                if (primero >= 1 && primero <= 31 && primero % 3 != 0 &&
+                    numero >= primero && numero <= primero + 5) {
+                    cantidad++;
+                }
+                break;
+            }
+
+            case APUESTA_VECINOS_CERO: {
+                static const int numeros[] = {
+                    22, 18, 29, 7, 28, 12, 35, 3, 26, 0,
+                    32, 15, 19, 4, 21, 2, 25
+                };
+                for (size_t n = 0; n < sizeof(numeros) / sizeof(numeros[0]); n++) {
+                    if (numero == numeros[n]) {
+                        cantidad++;
+                        break;
+                    }
+                }
+                break;
+            }
+
+            case APUESTA_TERCIOS_CILINDRO: {
+                static const int numeros[] = {
+                    27, 13, 36, 11, 30, 8, 23, 10, 5, 24, 16, 33
+                };
+                for (size_t n = 0; n < sizeof(numeros) / sizeof(numeros[0]); n++) {
+                    if (numero == numeros[n]) {
+                        cantidad++;
+                        break;
+                    }
+                }
+                break;
+            }
+
+            case APUESTA_HUERFANOS: {
+                static const int numeros[] = {
+                    17, 34, 6, 1, 20, 14, 31, 9
+                };
+                for (size_t n = 0; n < sizeof(numeros) / sizeof(numeros[0]); n++) {
+                    if (numero == numeros[n]) {
+                        cantidad++;
+                        break;
+                    }
+                }
+                break;
+            }
+
+            default:
+                break;
+        }
+    }
+
     return cantidad;
 }
 
