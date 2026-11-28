@@ -8,21 +8,19 @@
  * ============================================================================
  */
 
-#include <windows.h>
-#include <commctrl.h>
-#include <stdio.h>
-#include <string.h>
-#include <stdlib.h>
-#include <time.h>
-#include <limits.h>
-#include <ctype.h>
-#include <errno.h>
-#include <math.h>
-#include "puntaje.h"
-#include "utilidades.h"
-#include "apuestas.h"
-#include "ruleta.h"
-#include "main.h"
+#include <windows.h>      // API de Windows: gestión de ventanas, gráficos y eventos GUI.
+#include <commctrl.h>     // Controles comunes: manejo de ListBox y componentes visuales.
+#include <stdio.h>        // Entrada/Salida: formato de texto (sprintf) y archivos binarios.
+#include <string.h>       // Cadenas y memoria: manipulación y comparación de nombres.
+#include <stdlib.h>       // Estándar de C: memoria dinámica (malloc/free) y números aleatorios.
+#include <time.h>         // Tiempo: semilla aleatoria del sistema para los giros.
+#include <limits.h>       // Límites de enteros (INT_MAX): prevención de desbordamientos de saldo.
+#include <ctype.h>        // Caracteres: validación de espacios y nombres de usuario.
+#include <errno.h>        // Errores del SO: control de fallos al abrir o escribir archivos.
+#include <math.h>         // Matemáticas: funciones trigonométricas (sin/cos) para la ruleta.
+#include "puntaje.h"      // Proyecto: estructura de Jugador y persistencia binaria.
+#include "apuestas.h"     // Proyecto: tipos de apuestas y motor de evaluación de premios.
+#include "ruleta.h"       // Proyecto: propiedades estáticas de casillas y motor de giro.
 
 // ============================================================================
 // BLOQUE 1: IDENTIFICADORES Y VARIABLES GLOBALES DE LA GUI

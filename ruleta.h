@@ -22,9 +22,7 @@ typedef struct {
     int columna;
 } CasillaRuleta;
 
-//PROTOTIPOS 
 const CasillaRuleta* obtener_propiedad_casilla(int numero);
-// Genera un numero aleatorio y devuelve la casilla correspondiente.
 const CasillaRuleta* girar_ruleta(void);
 
 #endif
